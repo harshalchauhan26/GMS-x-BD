@@ -222,7 +222,7 @@ export const defaultLabels = {
   'auth.codeSent': 'Check your email for the code and enter it here to confirm your account.',
   'auth.codeTitle': 'Confirm your email', 'auth.codeHelp': 'Enter the code from the confirmation email.', 'auth.codeBtn': 'Confirm',
   'auth.resetCodeTitle': 'Set a new password', 'auth.resetCodeHelp': 'Enter the code from the email and choose a new password (at least 10 characters).', 'auth.resetCodeBtn': 'Save new password',
-  'auth.code': 'Code from the email', 'auth.newPassword': 'New password', 'auth.haveCode': 'I have a code',
+  'auth.code': 'Code from the email', 'auth.newPassword': 'New password', 'auth.newPwHelp': 'Choose a new password (at least 10 characters).', 'auth.haveCode': 'I have a code',
   'auth.noAccess': 'No access yet', 'auth.noAccessHelp': 'You are signed in as {email}, but nobody has invited this email to the dashboard. Ask your admin to invite it, then sign in again.',
   'auth.signOut': 'Sign out', 'auth.signedInAs': 'Signed in as',
   'auth.errTitle': 'Could not reach the team project', 'auth.errHelp': 'Check the project URL and key, that the setup SQL was run, and your connection.', 'auth.useLocal': 'Use this browser only',

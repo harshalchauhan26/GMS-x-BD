@@ -40,9 +40,11 @@ export interface Invite { email: string; name: string; role: 'admin' | 'member';
 type Status = 'off' | 'loading' | 'signedOut' | 'noAccess' | 'ready' | 'error';
 interface CloudState {
   status: Status; error: string; email: string;
+  /** Arrived from a password-reset email link: signed in, but the new password is not set yet. */
+  recovery: boolean;
   profile: Profile | null; orgName: string; people: Profile[]; teams: Team[]; invites: Invite[];
 }
-export const useCloud = create<CloudState>(() => ({ status: cloudConfig() ? 'loading' : 'off', error: '', email: '', profile: null, orgName: '', people: [], teams: [], invites: [] }));
+export const useCloud = create<CloudState>(() => ({ status: cloudConfig() ? 'loading' : 'off', recovery: typeof location !== 'undefined' && /type=recovery/.test(location.hash), error: '', email: '', profile: null, orgName: '', people: [], teams: [], invites: [] }));
 export const isCloud = () => useCloud.getState().status === 'ready';
 
 let client: SupabaseClient | null = null;
@@ -203,6 +205,7 @@ export async function startCloud(h: StartHooks) {
       useCloud.setState({ status: 'ready' });
     };
     c.auth.onAuthStateChange((event, session) => {
+      if (event === 'PASSWORD_RECOVERY') useCloud.setState({ recovery: true });
       if (event === 'SIGNED_OUT') { channel?.unsubscribe(); setRepo(localRepo); seen.clear(); useCloud.setState({ status: 'signedOut', profile: null, people: [], email: '' }); }
       else if (event === 'SIGNED_IN' && session && useCloud.getState().status !== 'ready' && useCloud.getState().status !== 'loading') void enter(session.user.id, session.user.email ?? '').catch(e => useCloud.setState({ status: 'error', error: String(e?.message ?? e) }));
     });
@@ -222,7 +225,7 @@ export async function verifyCode(email: string, token: string, type: 'email' | '
   const { error } = await (await db()).auth.verifyOtp({ email: email.trim(), token: token.trim(), type });
   if (error) throw new Error(error.message);
 }
-export async function setPassword(password: string) { const { error } = await (await db()).auth.updateUser({ password }); if (error) throw new Error(error.message); }
+export async function setPassword(password: string) { const { error } = await (await db()).auth.updateUser({ password }); if (error) throw new Error(error.message); useCloud.setState({ recovery: false }); }
 export async function resetPassword(email: string) { const { error } = await (await db()).auth.resetPasswordForEmail(email.trim(), { redirectTo: location.origin }); if (error) throw new Error(error.message); }
 export async function signOut() { await (await db()).auth.signOut(); }
 

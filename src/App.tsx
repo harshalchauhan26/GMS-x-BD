@@ -20,7 +20,7 @@ import { useT } from './lib/t';
 import { syncFireflies } from './lib/intake/process';
 import { cloudConfig, loadOrgLists, saveCloudConfig, saveOrgList, startCloud, useCloud } from './data/cloud';
 import { orgSink } from './data/workspaces';
-import { CloudError, NoAccess, SignIn } from './components/auth/SignIn';
+import { CloudError, NewPassword, NoAccess, SignIn } from './components/auth/SignIn';
 
 function StorageBanner() {
   const t = useT();
@@ -81,6 +81,7 @@ export default function App() {
   const activeWs = useWorkspaces(s => s.activeId);
   // local mode: load this browser's data. Team mode: sign in first; the cloud start loads the company's data.
   const cloud = useCloud(s => s.status);
+  const recovery = useCloud(s => s.recovery);
   useEffect(() => { if (cloudConfig()) void bootCloud(); else void init(activeWs); }, [init]); // later switches go through useWorkspaces.switchTo
   // "Import new Fireflies calls automatically": check now and every 10 minutes while the dashboard is open. Reading them
   // follows the separate "read automatically" setting, so calls can arrive unread and be read by hand later.
@@ -109,6 +110,7 @@ export default function App() {
     return () => document.removeEventListener('keydown', onKey);
   }, [drawerOpen, setDrawer]);
 
+  if (recovery && cloud !== 'signedOut' && cloud !== 'off') return <NewPassword />;
   if (cloud === 'signedOut') return <SignIn />;
   if (cloud === 'noAccess') return <NoAccess />;
   if (cloud === 'error') return <CloudError error={useCloud.getState().error} onLocal={() => { saveCloudConfig(null); location.reload(); }} />;

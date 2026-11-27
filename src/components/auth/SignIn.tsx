@@ -54,6 +54,31 @@ export function SignIn() {
   );
 }
 
+/** Opened from a password-reset email link: already signed in, so only the new password is asked for. */
+export function NewPassword() {
+  const t = useT();
+  const [pw, setPw] = useState(''), [busy, setBusy] = useState(false), [err, setErr] = useState('');
+  const submit = async (e: FormEvent) => {
+    e.preventDefault(); setBusy(true); setErr('');
+    try { if (pw.length < 10) throw new Error(t('auth.pwShort')); await setPassword(pw); history.replaceState(null, '', location.pathname); }
+    catch (x) { setErr(x instanceof Error ? x.message : String(x)); }
+    setBusy(false);
+  };
+  return (
+    <div className="auth">
+      <form className="auth-card" onSubmit={e => void submit(e)}>
+        <div className="auth-brand"><Ic.ThreadMark /><b>{t('brand.name')}</b></div>
+        <h1 className="page-h">{t('auth.resetCodeTitle')}</h1>
+        <p className="muted small">{t('auth.newPwHelp')}</p>
+        <label className="fi"><span>{t('auth.newPassword')}</span>
+          <input className="fe-input" type="password" autoComplete="new-password" required minLength={10} value={pw} onChange={e => setPw(e.target.value)} autoFocus /></label>
+        {err && <p className="notice" role="alert">{err}</p>}
+        <button className="topcreate" type="submit" disabled={busy}>{busy ? '…' : t('auth.resetCodeBtn')}</button>
+      </form>
+    </div>
+  );
+}
+
 /** Signed in, but nobody invited this email: the database gives such accounts nothing at all. */
 export function NoAccess() {
   const t = useT();
