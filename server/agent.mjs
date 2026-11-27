@@ -166,6 +166,7 @@ export function createAgent({
   model = process.env.GROQ_MODEL || 'openai/gpt-oss-120b,openai/gpt-oss-20b',
   endpoint = process.env.GROQ_ENDPOINT || 'https://api.groq.com/openai/v1/chat/completions',
   retryDelayMs = 1500,
+  fallback = process.env.BD_AGENT_FALLBACK !== 'off',   // Claude out → Groq; on unless turned off
 } = {}) {
   const models = String(model).split(',').map(m => m.trim()).filter(Boolean);
   const spent = new Map();                                  // model -> when its daily cap was hit
@@ -227,15 +228,29 @@ export function createAgent({
       if (!res.ok) throw new AgentError(`The model provider answered ${res.status} while checking the key.`);
       return true;
     },
+    /** When Claude runs out (rate limit, no credit, overloaded), read the call with Groq instead. Needs a Groq key. */
+    get fallback() { return fallback; },
+    setFallback(on) { fallback = !!on; },
     /** onProgress({ done, total, provider }) after each step: every part, then the summary when a call was split. */
     async run(input, onProgress = () => {}) {
+      if (provider !== 'claude' || !fallback || !key) return readWith(provider, input, onProgress);
+      try { return await readWith('claude', input, onProgress); }
+      catch (e) {
+        if (!e?.exhausted) throw e;
+        console.warn('[agent] Claude is out (rate limit, credit or overloaded): reading this call with Groq');
+        return readWith('groq', input, onProgress);
+      }
+    },
+  };
+
+  async function readWith(who, input, onProgress) {
       const text = String(input.transcript ?? '');
       if (!text.trim()) throw new AgentError('The transcript is empty.', 400);
       // Groq's free tier needs small parts (8k tokens a minute); Claude takes the whole call at once
-      const send = provider === 'claude' ? claude.chat : chat;
-      const parts = provider === 'claude' ? [text] : splitTranscript(text);
+      const send = who === 'claude' ? claude.chat : chat;
+      const parts = who === 'claude' ? [text] : splitTranscript(text);
       if (parts.length > MAX_CHUNKS) throw new AgentError('The transcript is too long to read in one go.', 413);
-      const total = parts.length + (parts.length > 1 ? 1 : 0), who = provider;
+      const total = parts.length + (parts.length > 1 ? 1 : 0);
       onProgress({ done: 0, total, provider: who });
       const system = { role: 'system', content: systemPrompt(input) };
       const partials = [];
@@ -249,6 +264,5 @@ export function createAgent({
       const s = summaries.length > 1 ? await send([system, { role: 'user', content: summaryPrompt(input, summaries) }]) : { summary: summaries[0] ?? '' };
       onProgress({ done: total, total, provider: who });
       return { ...merged, summary: typeof s.summary === 'string' ? s.summary : summaries.join('\n') };
-    },
-  };
+  }
 }

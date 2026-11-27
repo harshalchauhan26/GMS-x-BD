@@ -52,8 +52,12 @@ export function createClaudeChat({ key, model = CLAUDE_MODEL, baseURL = process.
     } catch (e) {
       // typed SDK errors, most specific first; never echo the upstream message (it could mention account details)
       if (e instanceof Anthropic.AuthenticationError || e instanceof Anthropic.PermissionDeniedError) throw new AgentError('Claude did not accept the API key.', 502);
-      if (e instanceof Anthropic.RateLimitError) throw new AgentError('Claude is rate limiting. Try again in a minute.', 429);
+      // exhausted: Claude cannot read now (rate limit, no credit left, overloaded); the agent may hand the call to Groq
+      const out = (msg, status) => Object.assign(new AgentError(msg, status), { exhausted: true });
+      if (e instanceof Anthropic.RateLimitError) throw out('Claude is rate limiting. Try again in a minute.', 429);
+      if (e instanceof Anthropic.BadRequestError && /credit balance/i.test(e.message)) throw out('Claude has no credit left. Add credit in the Claude Console.', 402);
       if (e instanceof Anthropic.BadRequestError) throw new AgentError('Claude rejected the request.', 502);
+      if (e instanceof Anthropic.APIError && (e.status === 529 || e.status === 503)) throw out('Claude is overloaded. Try again in a few minutes.', 503);
       if (e instanceof Anthropic.APIError) throw new AgentError(`Claude answered ${e.status ?? 'with an error'}.`, 502);
       throw new AgentError('Could not reach Claude.');
     }

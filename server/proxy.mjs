@@ -71,7 +71,7 @@ export function createProxy({
   const sourceOf = which => (saved2[which] ? 'app' : envOf[which] && agent.providers()[which].configured ? 'env' : null);
   const agentStatus = () => {
     const ps = agent.providers();
-    return { configured: agent.configured, provider: agent.provider, source: sourceOf(agent.provider), model: agent.configured ? agent.model : null,
+    return { configured: agent.configured, provider: agent.provider, fallback: agent.fallback, source: sourceOf(agent.provider), model: agent.configured ? agent.model : null,
       providers: { groq: { ...ps.groq, source: sourceOf('groq') }, claude: { ...ps.claude, source: sourceOf('claude') } } };
   };
   let account = null;                       // the Fireflies user's name, for "Connected as ..."
@@ -155,6 +155,8 @@ export function createProxy({
         if (!guarded()) return;
         let body;
         try { body = JSON.parse(await readBody(req)); } catch (e) { if (e instanceof AgentError) throw e; return send(400, { error: 'That request was not valid JSON.' }); }
+        // ponytail: the fallback switch is not saved to disk; it resets to on (or BD_AGENT_FALLBACK) when the server restarts
+        if (typeof body?.fallback === 'boolean') { agent.setFallback(body.fallback); return send(200, agentStatus()); }
         if (body?.provider !== 'groq' && body?.provider !== 'claude') return send(400, { error: 'Unknown provider.' });
         agent.setProvider(body.provider);
         if (providerFile) writeKey(providerFile, body.provider);

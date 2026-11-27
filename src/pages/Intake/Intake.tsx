@@ -6,7 +6,7 @@ import { useUI } from '../../store/ui';
 import { connectFireflies, disconnectFireflies, firefliesStatus, FirefliesStatus } from '../../lib/intake/fireflies';
 import { fingerprint, parseUpload } from '../../lib/intake/parse';
 import { MAX_UPLOAD_BYTES, pdfToText } from '../../lib/intake/pdf';
-import { agentStatus, AgentStatus, connectAgentKey, Provider, removeAgentKey, setAgentProvider } from '../../lib/intake/agent';
+import { agentStatus, AgentStatus, connectAgentKey, Provider, removeAgentKey, setAgentFallback, setAgentProvider } from '../../lib/intake/agent';
 import { ingest, processTranscript, rerun, resolveAll, resolvePending, syncFireflies, undoRun } from '../../lib/intake/process';
 import { usePerms } from '../../lib/me';
 import { addField, updateField } from '../../lib/schema-edit';
@@ -269,6 +269,10 @@ function Sources({ ff, refresh, agent }: { ff: FirefliesStatus | null; refresh: 
                 <span><b>{t(('ik.p.' + pv) as 'ik.p.groq')}</b><span className="muted small">{agent.providers![pv].configured ? `${t('ik.p.ready')} · ${agent.providers![pv].model}` : t('ik.p.nokey')}</span></span>
               </label>))}
           </div>
+          {agent.provider === 'claude' && <label className="check">
+            <input type="checkbox" checked={!!agent.fallback} disabled={!agent.providers.groq.configured} onChange={e => void setAgentFallback(e.target.checked).then(refresh)} />
+            {t(agent.providers.groq.configured ? 'ik.agent.fallback' : 'ik.agent.fallbackNoKey')}
+          </label>}
           {(['claude', 'groq'] as Provider[]).map(pv => (
             <details key={pv} className="prov-key" open={agent.provider === pv && !agent.providers![pv].configured}>
               <summary>{t(pv === 'claude' ? 'ik.agent.claudeKey' : 'ik.agent.key')}</summary>

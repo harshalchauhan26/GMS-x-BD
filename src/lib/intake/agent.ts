@@ -23,7 +23,7 @@ import { api } from './api';
 
 export type Provider = 'groq' | 'claude';
 export interface ProviderStatus { configured: boolean; model?: string; source?: 'env' | 'app' | null }
-export interface AgentStatus { reachable: boolean; configured: boolean; model?: string | null; source?: 'env' | 'app' | null; provider?: Provider; providers?: Record<Provider, ProviderStatus> }
+export interface AgentStatus { reachable: boolean; configured: boolean; model?: string | null; source?: 'env' | 'app' | null; provider?: Provider; fallback?: boolean; providers?: Record<Provider, ProviderStatus> }
 async function keyCall(method: 'POST' | 'DELETE', body?: unknown, provider?: Provider) {
   const res = await api('/api/agent/key' + (provider ? `?provider=${provider}` : ''), { method, headers: { 'Content-Type': 'application/json' }, ...(body ? { body: JSON.stringify(body) } : {}) });
   const out = await res.json().catch(() => ({}));
@@ -38,6 +38,11 @@ export const removeAgentKey = (provider: Provider = 'groq') => keyCall('DELETE',
 export async function setAgentProvider(provider: Provider) {
   const res = await api('/api/agent/provider', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ provider }) });
   if (!res.ok) throw new Error(((await res.json().catch(() => ({}))) as { error?: string }).error || 'Could not switch provider.');
+}
+/** When Claude runs out (rate limit, credit, overloaded), read with Groq instead. */
+export async function setAgentFallback(on: boolean) {
+  const res = await api('/api/agent/provider', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ fallback: on }) });
+  if (!res.ok) throw new Error(((await res.json().catch(() => ({}))) as { error?: string }).error || 'Could not change the setting.');
 }
 export async function agentStatus(f: typeof fetch = fetch): Promise<AgentStatus> {
   try { const r = await api('/api/agent/status', {}, f); return { reachable: true, ...(await r.json()) }; } catch { return { reachable: false, configured: false }; }

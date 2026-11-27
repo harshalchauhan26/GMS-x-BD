@@ -40,13 +40,14 @@ export async function settings(keys) {
   const k = { fireflies: saved.fireflies || env.fireflies, groq: saved.groq || env.groq, claude: saved.claude || env.claude };
   const chosen = saved.provider || process.env.BD_AGENT_PROVIDER || (k.claude && !k.groq ? 'claude' : 'groq');
   const source = w => (saved[w] ? 'app' : env[w] ? 'env' : null);
-  return { saved, ...k, provider: chosen === 'claude' ? 'claude' : 'groq', source };
+  const fallback = typeof saved.fallback === 'boolean' ? saved.fallback : process.env.BD_AGENT_FALLBACK !== 'off';
+  return { saved, ...k, provider: chosen === 'claude' ? 'claude' : 'groq', fallback, source };
 }
-export const agentFor = s => createAgent({ key: s.groq, claudeKey: s.claude, provider: s.provider });
+export const agentFor = s => createAgent({ key: s.groq, claudeKey: s.claude, provider: s.provider, fallback: s.fallback });
 
 function agentStatus(s) {
   const agent = agentFor(s), ps = agent.providers();
-  return { configured: agent.configured, provider: agent.provider, source: s.source(agent.provider), model: agent.configured ? agent.model : null,
+  return { configured: agent.configured, provider: agent.provider, fallback: agent.fallback, source: s.source(agent.provider), model: agent.configured ? agent.model : null,
     providers: { groq: { ...ps.groq, source: s.source('groq') }, claude: { ...ps.claude, source: s.source('claude') } } };
 }
 
@@ -100,9 +101,10 @@ export async function handle(req, { keys, jobs, startJob }) {
       return json(200, agentStatus(await settings(keys)));
     }
     if (path === '/api/agent/provider' && method === 'POST') {
-      const p = (await body(req))?.provider;
-      if (p !== 'groq' && p !== 'claude') return json(400, { error: 'Unknown provider.' });
-      await save({ provider: p });
+      const b = await body(req), p = b?.provider;
+      if (typeof b?.fallback === 'boolean') await save({ fallback: b.fallback });
+      else if (p !== 'groq' && p !== 'claude') return json(400, { error: 'Unknown provider.' });
+      else await save({ provider: p });
       return json(200, agentStatus(await settings(keys)));
     }
     if (path === '/api/agent/run' && method === 'POST') {

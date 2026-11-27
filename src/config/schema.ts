@@ -202,6 +202,8 @@ export const defaultLabels = {
   'ik.agent.key': 'Groq API key', 'ik.agent.where': 'In Groq: console.groq.com → API Keys → Create API key. It is checked with Groq (no tokens used) before it is saved.',
   'ik.agent.provider': 'Which AI reads the calls', 'ik.p.claude': 'Claude (Anthropic)', 'ik.p.groq': 'Groq', 'ik.p.ready': 'key added', 'ik.p.nokey': 'no key yet',
   'ik.agent.claudeKey': 'Claude API key',
+  'ik.agent.fallback': 'If Claude runs out (rate limit, no credit or overloaded), read the call with Groq instead',
+  'ik.agent.fallbackNoKey': 'Use Groq when Claude runs out (add a Groq key first)',
   'ik.agent.claudeWhere': 'In the Claude Console: platform.claude.com → API keys → Create key. It is checked with Anthropic (no tokens used) before it is saved. Claude reads a whole call in one request (no splitting) and is billed per token by Anthropic.',
   'ik.agent.removeQ': 'Remove the AI agent key added here? The agent falls back to the key in .env if there is one; otherwise calls are not read until a new key is added.',
   'ik.tab.questions': 'Questions',
