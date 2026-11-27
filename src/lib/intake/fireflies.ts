@@ -5,7 +5,7 @@ import type { Transcript } from '../../data/types';
  * which holds the API key. In dev, Vite forwards /api to it, so there is no CORS and no key in the browser.
  */
 type NewTranscript = Omit<Transcript, 'id' | 'createdAt' | 'status'>;
-const base = () => ((import.meta as unknown as { env?: Record<string, string> }).env?.VITE_INTAKE_API ?? '').replace(/\/$/, '');
+import { api } from './api';
 
 export interface FirefliesStatus { reachable: boolean; configured: boolean; source?: 'env' | 'app' | null; account?: string }
 /** One row of the Fireflies library (no transcript text). duration is in minutes. */
@@ -27,7 +27,7 @@ export function fromFireflies(r: FirefliesRaw): NewTranscript {
 }
 
 async function get<T>(path: string, f: typeof fetch): Promise<T> {
-  const res = await f(base() + path, { headers: { Accept: 'application/json' } });
+  const res = await api(path, { headers: { Accept: 'application/json' } }, f);
   const body = await res.json().catch(() => ({}));
   if (!res.ok) throw new Error((body as { error?: string }).error || `The intake server answered ${res.status}.`);
   return body as T;
@@ -40,13 +40,13 @@ export async function firefliesStatus(f: typeof fetch = fetch): Promise<Fireflie
 
 /** Send a key to the intake server, which checks it with Fireflies and keeps it there. The key is never stored in the browser. */
 export async function connectFireflies(key: string, f: typeof fetch = fetch): Promise<FirefliesStatus> {
-  const res = await f(base() + '/api/fireflies/key', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ key }) });
+  const res = await api('/api/fireflies/key', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ key }) }, f);
   const body = await res.json().catch(() => ({}));
   if (!res.ok) throw new Error((body as { error?: string }).error || `The intake server answered ${res.status}.`);
   return { reachable: true, ...(body as Omit<FirefliesStatus, 'reachable'>) };
 }
 export async function disconnectFireflies(f: typeof fetch = fetch): Promise<void> {
-  const res = await f(base() + '/api/fireflies/key', { method: 'DELETE' });
+  const res = await api('/api/fireflies/key', { method: 'DELETE' }, f);
   if (!res.ok) throw new Error(((await res.json().catch(() => ({}))) as { error?: string }).error || 'Could not disconnect.');
 }
 

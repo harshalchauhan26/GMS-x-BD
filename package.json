@@ -11,10 +11,11 @@
     "proxy": "node --env-file-if-exists=.env server/proxy.mjs",
     "security": "npm audit --audit-level=low && node server/proxy.check.mjs",
     "deploy": "npm run check && npm run build && npx -y wrangler@4.168.0 deploy",
-    "deploy:netlify": "npm run check && npm run build && node -e \"require('fs').rmSync('dist/wrangler.json',{force:true})\" && npx -y netlify-cli@17.38.1 deploy --prod --dir=dist"
+    "deploy:netlify": "npm run check && npm run build && node -e \"require('fs').rmSync('dist/wrangler.json',{force:true})\" && npx -y netlify-cli@17.38.1 deploy --prod --dir=dist --functions=netlify/functions"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.14.0",
+    "@netlify/blobs": "^10.7.13",
     "@supabase/supabase-js": "^2.119.2",
     "pdfjs-dist": "^4.10.38",
     "react": "^18.3.1",

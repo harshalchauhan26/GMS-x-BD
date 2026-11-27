@@ -55,6 +55,11 @@ async function db(): Promise<SupabaseClient> {
   client = createClient(c.url, c.anonKey, { auth: { persistSession: true, autoRefreshToken: true, storageKey: 'bd.cloud.session' } });
   return client;
 }
+/** The signed-in member's token for the hosted intake API; null in local mode or when signed out. */
+export async function accessToken(): Promise<string | null> {
+  if (!client && !cloudConfig()) return null;
+  try { return (await (await db()).auth.getSession()).data.session?.access_token ?? null; } catch { return null; }
+}
 const me = (): Me | undefined => { const p = useCloud.getState().profile; return p ? { id: p.id, role: p.role } : undefined; };
 const orgId = () => useCloud.getState().profile!.org_id;
 

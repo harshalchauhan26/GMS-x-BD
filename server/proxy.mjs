@@ -8,10 +8,8 @@ import { homedir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { AgentError, createAgent } from './agent.mjs';
+import { ffQuery, KEY_SHAPE, LIST, ONE, WHO } from './fireflies.mjs';
 
-// duration is in minutes per Fireflies' docs; participants are email addresses
-const LIST = 'query($limit:Int,$skip:Int){ transcripts(limit:$limit,skip:$skip){ id title date duration participants organizer_email } }';
-const WHO = 'query{ user{ name } }';
 /**
  * Keys added in the app live in a per-user folder OUTSIDE the project, because the project may sit in a cloud-synced folder
  * (OneDrive, Dropbox...): %LOCALAPPDATA%\\bd-dashboard on Windows, ~/.bd-dashboard elsewhere, or BD_KEYS_DIR. They are never
@@ -38,8 +36,6 @@ export function migrateKeys(pairs = LEGACY) {
 }
 // who may talk to this server at all: only requests addressed to this machine by a local name (blocks DNS rebinding)
 const LOCAL_HOSTS = new Set(['localhost', '127.0.0.1', '[::1]']);
-const KEY_SHAPE = /^[\w.:-]{16,256}$/;
-const ONE = 'query($id:String!){ transcript(id:$id){ id title date participants sentences{ speaker_name text } summary{ overview action_items } } }';
 const DEV_ORIGINS = ['http://localhost:5173', 'http://127.0.0.1:5173', 'http://localhost:4173', 'http://127.0.0.1:4173'];
 const MAX_BODY = 700 * 1024;
 const RATE = { max: 20, windowMs: 10 * 60 * 1000 };   // model calls per window, across all callers
@@ -80,17 +76,7 @@ export function createProxy({
   };
   let account = null;                       // the Fireflies user's name, for "Connected as ..."
 
-  async function gql(query, variables, key = current()) {
-    const res = await fetch(endpoint, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${key}` },
-      body: JSON.stringify({ query, variables }),
-      signal: AbortSignal.timeout(15000),
-    });
-    const body = await res.json().catch(() => ({}));
-    if (!res.ok || body.errors?.length) throw Object.assign(new Error(body.errors?.[0]?.message || `Fireflies answered ${res.status}.`), { upstream: true });
-    return body.data;
-  }
+  const gql = (query, variables, key = current()) => ffQuery(endpoint, key, query, variables);
 
   const readBody = (req) => new Promise((resolve, reject) => {
     let size = 0, over = false; const chunks = [];

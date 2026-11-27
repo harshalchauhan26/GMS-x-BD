@@ -19,13 +19,13 @@ export interface AgentInput {
 export interface StepProgress { done: number; total: number; provider?: string; waitUntil?: number }
 export type AgentModel = (input: AgentInput, onProgress?: (p: StepProgress) => void) => Promise<unknown>;
 
-const base = () => ((import.meta as unknown as { env?: Record<string, string> }).env?.VITE_INTAKE_API ?? '').replace(/\/$/, '');
+import { api } from './api';
 
 export type Provider = 'groq' | 'claude';
 export interface ProviderStatus { configured: boolean; model?: string; source?: 'env' | 'app' | null }
 export interface AgentStatus { reachable: boolean; configured: boolean; model?: string | null; source?: 'env' | 'app' | null; provider?: Provider; providers?: Record<Provider, ProviderStatus> }
 async function keyCall(method: 'POST' | 'DELETE', body?: unknown, provider?: Provider) {
-  const res = await fetch(base() + '/api/agent/key' + (provider ? `?provider=${provider}` : ''), { method, headers: { 'Content-Type': 'application/json' }, ...(body ? { body: JSON.stringify(body) } : {}) });
+  const res = await api('/api/agent/key' + (provider ? `?provider=${provider}` : ''), { method, headers: { 'Content-Type': 'application/json' }, ...(body ? { body: JSON.stringify(body) } : {}) });
   const out = await res.json().catch(() => ({}));
   if (!res.ok) throw new Error((out as { error?: string }).error || `The intake server answered ${res.status}.`);
   return out;
@@ -36,11 +36,11 @@ export const connectAgentKey = (key: string, provider: Provider = 'groq') => key
 export const removeAgentKey = (provider: Provider = 'groq') => keyCall('DELETE', undefined, provider);
 /** Which provider reads calls. Each keeps its own key, so switching back and forth needs no re-entry. */
 export async function setAgentProvider(provider: Provider) {
-  const res = await fetch(base() + '/api/agent/provider', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ provider }) });
+  const res = await api('/api/agent/provider', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ provider }) });
   if (!res.ok) throw new Error(((await res.json().catch(() => ({}))) as { error?: string }).error || 'Could not switch provider.');
 }
 export async function agentStatus(f: typeof fetch = fetch): Promise<AgentStatus> {
-  try { const r = await f(base() + '/api/agent/status'); return { reachable: true, ...(await r.json()) }; } catch { return { reachable: false, configured: false }; }
+  try { const r = await api('/api/agent/status', {}, f); return { reachable: true, ...(await r.json()) }; } catch { return { reachable: false, configured: false }; }
 }
 
 /** The real model: POST to our intake server. */
@@ -49,7 +49,7 @@ export const callAgent: AgentModel = async (input, onProgress) => {
   let res: Response;
   // the intake server caps reads per 10 minutes (a spending guard); a bulk read waits for a free slot instead of failing
   for (let tries = 0; ; tries++) {
-    res = await fetch(base() + '/api/agent/run', {
+    res = await api('/api/agent/run', {
       method: 'POST', body: JSON.stringify(input),
       headers: { 'Content-Type': 'application/json', ...(onProgress ? { Accept: 'application/x-ndjson' } : {}) },
     });
@@ -58,6 +58,20 @@ export const callAgent: AgentModel = async (input, onProgress) => {
     const ms = Math.min(Math.max(Number(body.retryAfterMs) || 60_000, 0), 11 * 60_000) + 1500;
     onProgress?.({ done: 0, total: 0, waitUntil: Date.now() + ms });
     await new Promise(r => setTimeout(r, ms));
+  }
+  // the hosted app reads in the background: 202 { job }, then poll until it is done (a background read may take up to 15 minutes)
+  if (res.status === 202) {
+    const { job } = await res.json() as { job: string };
+    for (const until = Date.now() + 16 * 60_000; Date.now() < until;) {
+      await new Promise(r => setTimeout(r, 2000));
+      const r = await api(`/api/agent/job/${encodeURIComponent(job)}`);
+      const b = await r.json().catch(() => ({})) as { state?: string; progress?: StepProgress; result?: unknown; error?: string };
+      if (!r.ok) throw new Error(b.error || `The intake server answered ${r.status}.`);
+      if (b.progress) onProgress?.(b.progress);
+      if (b.state === 'done') return b.result;
+      if (b.state === 'error') throw new Error(b.error || 'The agent failed.');
+    }
+    throw new Error('The read took too long. Try again.');
   }
   if (!onProgress || !res.ok || !res.body || !(res.headers.get('content-type') ?? '').includes('ndjson')) {
     const body = await res.json().catch(() => ({}));
