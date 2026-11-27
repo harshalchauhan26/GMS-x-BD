@@ -130,6 +130,10 @@ export function matchDeal(t: Pick<Transcript, 'title' | 'text' | 'participants'>
   const brand = brandFromTitle(t.title);
   const brandTokens = brand ? norm(brand).split(' ').filter(w => w.length >= 3 && !STOP.has(w)) : [];
   const hay = ' ' + norm(`${t.title} ${t.text} ${t.participants.join(' ')}`) + ' ';
+  // The title names a brand that no deal carries: this is a NEW brand. Then a name, email or site found in the call's TEXT proves
+  // nothing (a team member or a shared founder is mentioned in many calls), so only the title and participant list may match.
+  const brandKnown = ctx.lines.some(l => l.type === 'deal' && !l.deletedAt && norm(l.title.split(':')[0]).split(' ').some(n => brandTokens.some(bt => n === bt || close(n, bt))));
+  const newBrand = brandTokens.length > 0 && !brandKnown;
   const scored: { line: Line; score: number }[] = [];
   for (const l of ctx.lines) {
     if (l.deletedAt || l.type !== 'deal') continue;
@@ -138,9 +142,10 @@ export function matchDeal(t: Pick<Transcript, 'title' | 'text' | 'participants'>
     let strong = 0;
     for (const bt of brandTokens) if (name.some(n => n === bt)) strong += 5; else if (name.some(n => close(n, bt))) strong += 4;
     const contact = norm(String(l.fields.contactName ?? ''));
-    if (contact.includes(' ') && hay.includes(' ' + contact + ' ')) strong += 4;
+    const head = ' ' + norm(`${t.title} ${t.participants.join(' ')}`) + ' ';
+    if (contact.includes(' ') && (newBrand ? head : hay).includes(' ' + contact + ' ')) strong += 4;
     const email = String(l.fields.contactEmail ?? '').toLowerCase(), site = String(l.fields.website ?? '').toLowerCase().replace(/^https?:\/\/(www\.)?/, '').split('/')[0];
-    const rawHay = `${t.participants.join(' ')} ${t.text}`.toLowerCase();
+    const rawHay = `${t.participants.join(' ')} ${newBrand ? t.title : t.text}`.toLowerCase();
     if (email && rawHay.includes(email)) strong += 6;
     if (site && rawHay.includes(site)) strong += 4;
     if (strong < 4) continue;

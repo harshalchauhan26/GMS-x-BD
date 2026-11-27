@@ -83,6 +83,8 @@ assert.equal(matchDeal(call('BD x Sundar Skincare x Growify'), ctx()).line!.id, 
 assert.equal(matchDeal(call('BD _ Sundar Skincre x Growify'), ctx()).line!.id, 'd4');                   // a spelling slip still matches
 assert.equal(matchDeal(call('Call', 'mail from contact1@example.com'), ctx()).line!.id, 'd1');
 assert.equal(matchDeal(call('BD _ Talwarsons x Growify', 'nothing here'), ctx()).line, null);
+// a new brand's call that merely mentions an existing deal's email in its text is not that deal's call
+assert.equal(matchDeal(call('BD _ Talwarsons x Growify', 'cc contact1@example.com'), ctx()).line, null);
 // a long real call mentions everyday words that also appear in deal names; that alone must not match or block
 const chatty = call('BD Discussion_ Talwarsons x Growify', 'social media, e commerce, bridal wear, pixel strong, referral, partnership, renewal, upsell, apparel, skincare');
 assert.equal(matchDeal(chatty, ctx()).line, null); assert.equal(matchDeal(chatty, ctx()).ambiguous, undefined);
