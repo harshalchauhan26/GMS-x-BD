@@ -1,0 +1,10 @@
+# Netlify copy of the dashboard. Deploy with: npm run deploy:netlify
+# Security headers come from dist/_headers (emitted by vite.config.ts); Netlify reads the same format.
+[build]
+  publish = "dist"
+
+# Single-page app: every unknown path serves index.html.
+[[redirects]]
+  from = "/*"
+  to = "/index.html"
+  status = 200

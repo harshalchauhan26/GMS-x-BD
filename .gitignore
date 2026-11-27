@@ -1,0 +1,15 @@
+node_modules
+dist
+*.corrupt
+.env
+server/.fireflies-key
+server/.agent-key
+
+# wrangler files
+.wrangler
+.dev.vars*
+!.dev.vars.example
+!.env.example
+
+# Netlify local link
+.netlify

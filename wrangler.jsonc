@@ -1,0 +1,9 @@
+{
+  // The dashboard itself (static files on Cloudflare): https://growify-bd.growify-bd.workers.dev
+  // Not to be confused with growify-db (cloudflare/), the relay to Supabase. Deploy with: npm run deploy
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "growify-bd",
+  "compatibility_date": "2026-11-23",
+  "observability": { "enabled": true },
+  "assets": { "directory": "./dist", "not_found_handling": "single-page-application" }
+}

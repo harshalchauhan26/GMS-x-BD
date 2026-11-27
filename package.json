@@ -1,0 +1,35 @@
+{
+  "name": "bd-dashboard",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc --noEmit && vite build",
+    "preview": "npm run build && wrangler dev",
+    "check": "node scripts/check.mjs",
+    "proxy": "node --env-file-if-exists=.env server/proxy.mjs",
+    "security": "npm audit --audit-level=low && node server/proxy.check.mjs",
+    "deploy": "npm run check && npm run build && npx -y wrangler@4.168.0 deploy",
+    "deploy:netlify": "npm run check && npm run build && node -e \"require('fs').rmSync('dist/wrangler.json',{force:true})\" && npx -y netlify-cli@17.38.1 deploy --prod --dir=dist"
+  },
+  "dependencies": {
+    "@anthropic-ai/sdk": "^1.14.0",
+    "@supabase/supabase-js": "^2.119.2",
+    "pdfjs-dist": "^4.10.38",
+    "react": "^18.3.1",
+    "react-dom": "^18.3.1",
+    "zustand": "^4.5.5"
+  },
+  "devDependencies": {
+    "@cloudflare/vite-plugin": "^1.70.2",
+    "@types/react": "^18.3.5",
+    "@types/react-dom": "^18.3.0",
+    "@vitejs/plugin-react": "^4.3.1",
+    "pg": "^8.23.1",
+    "tsx": "^4.23.15",
+    "typescript": "^5.5.4",
+    "vite": "^6.4.6",
+    "wrangler": "^4.168.0"
+  }
+}

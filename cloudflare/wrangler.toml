@@ -1,0 +1,6 @@
+# Optional: deploy from the command line instead of the dashboard
+#   npx wrangler login        (once, opens the browser)
+#   npx wrangler deploy --config cloudflare/wrangler.toml
+name = "growify-db"
+main = "supabase-proxy.js"
+compatibility_date = "2026-11-01"
